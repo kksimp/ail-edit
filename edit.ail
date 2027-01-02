@@ -2714,8 +2714,10 @@ fn Editor.ail_on_buffer(mut self, args List[str]) proc.Output?
             self.message = "can't remove {err.path}: {err.kind}"
     r
 
+## Checks the buffer. `--no-tests`: a check would also run the program's
+## tests (ADR 1190), which belong to Ctrl-T.
 fn Editor.check(mut self)
-    r := self.ail_on_buffer(["check", "--json"]) else return
+    r := self.ail_on_buffer(["check", "--json", "--no-tests"]) else return
     self.diags = parse_diags(r.err)
     if self.diag_count("error") == 0
         self.index()
@@ -6707,7 +6709,7 @@ fn Workspace.trace_run(mut self)
 
 ## Ctrl-Shift-E: the file's failure paths from `ail check --errors`.
 fn Workspace.failure_paths(mut self)
-    r := self.eds[self.active].ail_on_buffer(["check", "--errors"]) else return
+    r := self.eds[self.active].ail_on_buffer(["check", "--errors", "--no-tests"]) else return
     if r.status != 0
         self.message = "failure paths need a program without errors: Ctrl-K shows them"
         return
@@ -7387,7 +7389,7 @@ fn Workspace.collect_problems(mut self) List[Hit]
     mut errors := List[Hit]()
     mut others := List[Hit]()
     for i in 0..self.eds.len()
-        r := self.eds[i].ail_on_buffer(["check", "--json"]) else continue
+        r := self.eds[i].ail_on_buffer(["check", "--json", "--no-tests"]) else continue
         for h in problem_hits(env.cwd(), r.err, mut seen)
             if h.text.contains(": error[")
                 errors.push(h)
@@ -8249,7 +8251,7 @@ fn Shell.new(w Workspace) Shell
     )
 
 ## The code's font size in points: the workspace's cell height, scaled.
-fn Shell.size(self) float
+fn Shell.font_points(self) float
     self.ws.font.to_float() * 0.65
 
 ## The grid's left edge: the activity bar, hidden in zen mode.
@@ -8265,7 +8267,7 @@ fn Shell.relayout(mut self)
         self.ph,
         self.cellw,
         self.cellh,
-        self.size(),
+        self.font_points(),
         self.ws.minimap,
         self.x0(),
     )
@@ -8476,7 +8478,8 @@ impl app.App for Shell
                     self.ws.on_event(key_event(k))
             Close =>
                 self.ws.on_event(Close)
-            Start | Press | Edit | Submit | Toggle | Click | KeyUp | Appearance | Picked | PickError | Pad | Vsync | Measured | Exited | Other => self.held = self.held
+            # The kinds this window doesn't use; std.app adds kinds (std.app.53).
+            _ => self.held = self.held
         self.ws.idle(time.now_ms())
         self.relayout()
         if self.ws.quit

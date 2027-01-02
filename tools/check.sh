@@ -24,7 +24,11 @@ if ! diff <(kw "$ail_dir/compiler/syntax/lex.ail") <(kw edit.ail) >/dev/null; th
     diff <(kw "$ail_dir/compiler/syntax/lex.ail") <(kw edit.ail) >&2 || true
     exit 1
 fi
-"$ail_dir/ail" check .
+# The tests run below, file by file (ADR 1190), one at a time: `ail test` puts
+# a copy of the file beside it, which a second run would read as part of that module.
+# AIL_FIX=0: a gate reports a wrong spelling, it doesn't rewrite the source.
+export AIL_FIX=0
+"$ail_dir/ail" check --no-tests .
 "$ail_dir/ail" fmt --check .
 # `ail test` takes a file (test.run.1); a module's tests run from its own file.
 # Every file with @test functions is listed (testdata/ holds fixtures, not tests).
